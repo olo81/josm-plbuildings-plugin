@@ -1,6 +1,7 @@
 package org.openstreetmap.josm.plugins.plbuildings.io;
 
 import static org.openstreetmap.josm.plugins.plbuildings.utils.JsonUtil.provider;
+import static org.openstreetmap.josm.tools.I18n.tr;
 
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
@@ -40,10 +41,17 @@ public class BuildingsDownloader {
             return parseData(responseStream);
         } catch (IOException ioException) {
             Logging.warn("Connection error with getting building data: {0}", ioException.getMessage());
-            manager.setStatus(ImportStatus.CONNECTION_ERROR, ioException.getMessage());
+            manager.setStatus(
+                ImportStatus.CONNECTION_ERROR,
+                tr("Cannot download the building data ({0}).", BuildingsImportManager.describeError(ioException))
+            );
         } catch (Exception parseAndOtherExceptions) {
             Logging.error("Parsing error – dataset from the server: {0}", parseAndOtherExceptions.getMessage());
-            manager.setStatus(ImportStatus.IMPORT_ERROR, parseAndOtherExceptions.getMessage());
+            manager.setStatus(
+                ImportStatus.IMPORT_ERROR,
+                tr("Cannot read the downloaded building data ({0}).",
+                    BuildingsImportManager.describeError(parseAndOtherExceptions))
+            );
         }
         return null;
     }

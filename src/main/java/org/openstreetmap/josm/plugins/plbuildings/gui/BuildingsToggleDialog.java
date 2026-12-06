@@ -74,8 +74,8 @@ public class BuildingsToggleDialog extends ToggleDialog {
         this.dontAttachBarriersCheckBox = new JCheckBox(tr("Do not attach fences"));
 
         this.statusReasonButton = new JButton("ℹ");
-        this.statusReasonButton.setMargin(new Insets(0, 4, 0, 4));
-        this.statusReasonButton.setToolTipText(tr("Click to show the reason of the last conflict"));
+        this.statusReasonButton.setMargin(new Insets(0, 8, 0, 8));
+        this.statusReasonButton.setToolTipText(tr("Click to show the building download failure reason"));
         this.statusReasonButton.addActionListener(event -> showStatusReasonPopup());
         this.statusReasonButton.setEnabled(false);
 
@@ -100,7 +100,7 @@ public class BuildingsToggleDialog extends ToggleDialog {
         configPanel.setLayout(new BoxLayout(configPanel, BoxLayout.Y_AXIS));
 
         configPanel.add(createRow(new JLabel(tr("Status:")), status));
-        configPanel.add(createRow(new JLabel(tr("Reason:")), statusReasonButton));
+        configPanel.add(createRow(new JLabel(tr("Building download failure reason:")), statusReasonButton));
         configPanel.add(createRow(new JLabel(tr("Import mode:")), importModeComboBox));
         configPanel.add(createRow(new JLabel(tr("Data source:")), dataSourceProfilesComboBox));
         configPanel.add(dontAttachBarriersCheckBox);

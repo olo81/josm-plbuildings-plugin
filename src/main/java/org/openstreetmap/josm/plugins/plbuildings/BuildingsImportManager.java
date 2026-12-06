@@ -140,6 +140,21 @@ public class BuildingsImportManager {
         return statusReason;
     }
 
+    /**
+     * A short, human-friendly error detail used as the building failure reason in the side panel.
+     * It is never null or empty, so the reason does not look like a generic program error.
+     *
+     * @param error unexpected error
+     * @return readable detail of the error
+     */
+    public static String describeError(Throwable error) {
+        String detail = error.getMessage();
+        if (detail == null || detail.trim().isEmpty()) {
+            detail = error.getClass().getSimpleName();
+        }
+        return detail;
+    }
+
     public void validate() throws ImportActionCanceledException {
         if (cursorLatLon == null) {
             throw new ImportActionCanceledException(

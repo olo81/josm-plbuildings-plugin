@@ -203,7 +203,7 @@ public class BuildingsImportAction extends JosmAction {
             Logging.error("PlBuildings runtime error at building import: {0}", exception);
             manager.setStatus(
                 ImportStatus.IMPORT_ERROR,
-                tr("Cannot import the building!") + " (" + exception.getMessage() + ")"
+                tr("Cannot import the building ({0}).", BuildingsImportManager.describeError(exception))
             );
         } finally {
             manager.getEditLayer().clearSelection();

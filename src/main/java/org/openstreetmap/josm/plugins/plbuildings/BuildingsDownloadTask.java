@@ -40,7 +40,7 @@ public class BuildingsDownloadTask extends SwingWorker<BuildingsImportData, Obje
             Logging.error("PlBuildings runtime error at SwingWorker BuildingImportTask: {0}", cause);
             buildingsImportManager.setStatus(
                 ImportStatus.IMPORT_ERROR,
-                tr("Cannot download or import the building!") + " (" + cause.getMessage() + ")"
+                tr("Cannot download the building data ({0}).", BuildingsImportManager.describeError(cause))
             );
         }
     }

@@ -115,17 +115,24 @@ msgstr "Anuluj"
 msgid "Canceled"
 msgstr "Anulowano"
 
-#: src/main/java/org/openstreetmap/josm/plugins/plbuildings/actions/BuildingsImportAction.java:195
-msgid "Cannot import the building!"
-msgstr "Nie można zaimportować budynku!"
+#: src/main/java/org/openstreetmap/josm/plugins/plbuildings/actions/BuildingsImportAction.java:206
+#, java-format
+msgid "Cannot import the building ({0})."
+msgstr "Nie można zaimportować budynku ({0})."
 
 #: src/main/java/org/openstreetmap/josm/plugins/plbuildings/actions/importstrategy/FullImportStrategy.java:173
 msgid "Cannot import: one of the selected parts is a member of a relation!"
 msgstr "Nie można zaimportować: jedna z zaznaczonych części należy do relacji!"
 
-#: src/main/java/org/openstreetmap/josm/plugins/plbuildings/BuildingsDownloadTask.java:44
-msgid "Cannot download or import the building!"
-msgstr "Nie można pobrać lub zaimportować budynku!"
+#: src/main/java/org/openstreetmap/josm/plugins/plbuildings/BuildingsDownloadTask.java:43
+#, java-format
+msgid "Cannot download the building data ({0})."
+msgstr "Nie można pobrać danych budynku ({0})."
+
+#: src/main/java/org/openstreetmap/josm/plugins/plbuildings/io/BuildingsDownloader.java:49
+#, java-format
+msgid "Cannot read the downloaded building data ({0})."
+msgstr "Nie można odczytać pobranych danych budynku ({0})."
 
 #: src/main/java/org/openstreetmap/josm/plugins/plbuildings/commands/ReplaceBuildingGeometryCommand.java:110
 msgid ""
@@ -193,9 +200,9 @@ msgstr "Usuń stare części"
 msgid "Do not attach fences"
 msgstr "Nie przyklejaj ogrodzeń"
 
-#: src/main/java/org/openstreetmap/josm/plugins/plbuildings/gui/BuildingsToggleDialog.java:67
-msgid "Click to show the reason of the last conflict"
-msgstr "Kliknij, aby zobaczyć powód ostatniego konfliktu"
+#: src/main/java/org/openstreetmap/josm/plugins/plbuildings/gui/BuildingsToggleDialog.java:78
+msgid "Click to show the building download failure reason"
+msgstr "Kliknij, aby zobaczyć powód niepobrania budynku"
 
 #: src/main/java/org/openstreetmap/josm/plugins/plbuildings/gui/ImportedBuildingOverlappingOptionDialog.java:50
 #: src/main/java/org/openstreetmap/josm/plugins/plbuildings/gui/TagConflictFrequentDialog.java:51
@@ -411,9 +418,9 @@ msgstr "Otwiera okno {0}"
 msgid "Options"
 msgstr "Opcje"
 
-#: src/main/java/org/openstreetmap/josm/plugins/plbuildings/gui/BuildingsToggleDialog.java:87
-msgid "Reason:"
-msgstr "Powód:"
+#: src/main/java/org/openstreetmap/josm/plugins/plbuildings/gui/BuildingsToggleDialog.java:103
+msgid "Building download failure reason:"
+msgstr "Powód niepobrania budynku:"
 
 #: src/main/java/org/openstreetmap/josm/plugins/plbuildings/gui/SettingsDialog.java:13
 msgid "PlBuildings settings"
