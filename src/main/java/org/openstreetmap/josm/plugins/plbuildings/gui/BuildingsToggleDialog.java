@@ -2,6 +2,7 @@ package org.openstreetmap.josm.plugins.plbuildings.gui;
 
 import static org.openstreetmap.josm.tools.I18n.tr;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -182,10 +183,13 @@ public class BuildingsToggleDialog extends ToggleDialog {
         messageArea.setWrapStyleWord(true);
         messageArea.setColumns(40);
         messageArea.setBorder(new EmptyBorder(8, 8, 8, 8));
-        // A fresh popup is created every time: reusing one JPopupMenu with removeAll()/add()
-        // corrupts its internal BoxLayout cache and crashes with a NullPointerException.
+        // A fresh popup is created every time and its default DefaultMenuLayout (a BoxLayout)
+        // is replaced with BorderLayout: BoxLayout.checkRequests() crashes with an NPE while the
+        // popup's preferred size is computed on JDK 21 (the cached xChildren array is nulled
+        // reentrantly while querying the text area sizes).
         JPopupMenu popup = new JPopupMenu();
-        popup.add(messageArea);
+        popup.setLayout(new BorderLayout());
+        popup.add(messageArea, BorderLayout.CENTER);
         popup.show(statusReasonButton, 0, statusReasonButton.getHeight());
     }
 
