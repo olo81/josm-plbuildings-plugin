@@ -3,6 +3,12 @@ plugins {
     id "checkstyle"
 }
 
+josm {
+    // Custom plugin name so JOSM's plugin updater does not replace this fork
+    // with the official "plbuildings" build during plugin updates.
+    pluginName = "plbuildings-castom"
+}
+
 checkstyle {
     toolVersion = "10.16.0"
     maxWarnings = 0
