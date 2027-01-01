@@ -220,6 +220,10 @@ public class BuildingsImportAction extends JosmAction {
             return;
         }
         DataSet currentDataSet = getLayerManager().getEditDataSet();
+        if (currentDataSet == null) {
+            Logging.info("PlBuildings import skipped: no editable data layer.");
+            return;
+        }
 
         // Get selection first – it must be got before starting downloading
         // to avoid changing incorrect building in future – which is possible if user importing so fast and

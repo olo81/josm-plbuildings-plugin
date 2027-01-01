@@ -16,7 +16,9 @@ public class LatLonToWayDistanceTest {
         way.addNode(new Node(new LatLon(1, 0)));
         way.addNode(new Node(new LatLon(1, 5)));
 
-        assertTrue(LatLonToWayDistance.minDistance(latLon, way) < 2.0);
+        // The distance is returned in meters: 1 degree of latitude is about 111 km.
+        double distance = LatLonToWayDistance.minDistance(latLon, way);
+        assertTrue(distance > 100_000 && distance < 120_000);
     }
 
     @Test
@@ -26,6 +28,8 @@ public class LatLonToWayDistanceTest {
         way.addNode(new Node(new LatLon(-10, 0)));
         way.addNode(new Node(new LatLon(10, 0)));
 
-        assertTrue(LatLonToWayDistance.minDistance(latLon, way) > 3.0);
+        // The nearest node is 10 degrees away – about 1111 km.
+        double distance = LatLonToWayDistance.minDistance(latLon, way);
+        assertTrue(distance > 1_000_000);
     }
 }

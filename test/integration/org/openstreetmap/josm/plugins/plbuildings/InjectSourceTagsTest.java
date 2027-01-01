@@ -5,6 +5,7 @@ import static org.openstreetmap.josm.plugins.plbuildings.ImportUtils.importOsmFi
 import java.io.File;
 import mockit.Expectations;
 import mockit.Mocked;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,11 @@ public class InjectSourceTagsTest {
         profileSameDs = new DataSourceProfile(server.getName(), "ds", "ds", "profile1");
         profileDifferentDs = new DataSourceProfile(server.getName(), "ds_geom", "ds_tags", "profile2");
 
+        BuildingsSettings.IMPORT_MODE.put(ImportMode.FULL);
+    }
+
+    @AfterEach
+    void teardown() {
         BuildingsSettings.IMPORT_MODE.put(ImportMode.FULL);
     }
 

@@ -17,6 +17,7 @@ import org.openstreetmap.josm.command.Command;
 import org.openstreetmap.josm.data.Bounds;
 import org.openstreetmap.josm.data.UndoRedoHandler;
 import org.openstreetmap.josm.data.osm.DataSet;
+import org.openstreetmap.josm.data.osm.Node;
 import org.openstreetmap.josm.data.osm.Way;
 import org.openstreetmap.josm.gui.MainApplication;
 import org.openstreetmap.josm.gui.layer.OsmDataLayer;
@@ -47,6 +48,7 @@ public class GeometryUpdateTest {
     @AfterEach
     public void teardown() {
         BuildingsSettings.IMPORT_STATS.put(BuildingsSettings.IMPORT_STATS.getDefaultValue());
+        BuildingsSettings.IMPORT_MODE.put(ImportMode.FULL);
         UndoRedoHandler.getInstance().clean();
     }
 
@@ -171,7 +173,7 @@ public class GeometryUpdateTest {
     }
 
     @Test
-    void testImportCanceledNodeWithEntranceOnTheBuildingEdge() {
+    void testImportKeepEntranceNodeAttachedToTheBuildingEdge() {
         DataSet importData = importOsmFile(new File("test/data/import_strategy/imported_building.osm"), "");
         Assertions.assertNotNull(importData);
 
@@ -188,7 +190,8 @@ public class GeometryUpdateTest {
         Assertions.assertNotNull(ds);
 
         Way buildingToReplace = ds.getWays().stream().findFirst().orElseThrow();
-        buildingToReplace.getNode(0).put("entrance", "yes");
+        Node entranceNode = buildingToReplace.getNode(0);
+        entranceNode.put("entrance", "yes");
         ds.setSelected(buildingToReplace);
         int numberOfTags = buildingToReplace.getKeys().size();
 
@@ -206,10 +209,21 @@ public class GeometryUpdateTest {
         Assertions.assertNotEquals(buildingToImport.get("building"), buildingToReplace.get("building"));
         Assertions.assertEquals(numberOfTags, buildingToReplace.getKeys().size());
 
-        Assertions.assertEquals(replaceCounter, stats.getImportWithReplaceCounter());
-        Assertions.assertEquals(geometryUpdateCounter, stats.getImportWithGeometryUpdateCounter());
+        // The import proceeds instead of being canceled: the entrance node stays attached to the
+        // building and is moved onto the new outline.
+        Assertions.assertEquals(replaceCounter + 1, stats.getImportWithReplaceCounter());
+        Assertions.assertEquals(geometryUpdateCounter + 1, stats.getImportWithGeometryUpdateCounter());
         Assertions.assertEquals(tagsUpdateCounter, stats.getImportWithTagsUpdateCounter());
 
-        Assertions.assertNull(UndoRedoHandler.getInstance().getLastCommand());
+        Assertions.assertEquals("yes", entranceNode.get("entrance"));
+        Assertions.assertTrue(buildingToReplace.containsNode(entranceNode));
+
+        Command command = UndoRedoHandler.getInstance().getLastCommand();
+        Assertions.assertNotNull(command);
+        command.undoCommand();
+
+        // The entrance node is still attached to the restored old outline.
+        Assertions.assertEquals("yes", entranceNode.get("entrance"));
+        Assertions.assertTrue(buildingToReplace.containsNode(entranceNode));
     }
 }

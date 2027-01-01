@@ -68,8 +68,12 @@ public class AddBuildingGeometryCommand extends Command implements CommandResult
         Collection<OsmPrimitive> deleted,
         Collection<OsmPrimitive> added
     ) {
-        added.add((OsmPrimitive) createdNodes);
-        added.add(createdBuilding);
+        if (createdNodes != null) {
+            added.addAll(createdNodes);
+        }
+        if (createdBuilding != null) {
+            added.add(createdBuilding);
+        }
     }
 
     @Override

@@ -49,6 +49,7 @@ public class TagsUpdateTest {
     @AfterEach
     public void teardown() {
         BuildingsSettings.IMPORT_STATS.put(BuildingsSettings.IMPORT_STATS.getDefaultValue());
+        BuildingsSettings.IMPORT_MODE.put(ImportMode.FULL);
     }
 
     @Test

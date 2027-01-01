@@ -12,11 +12,13 @@ import static org.openstreetmap.josm.plugins.plbuildings.utils.PreCheckUtils.val
 import static org.openstreetmap.josm.tools.I18n.tr;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import org.openstreetmap.josm.data.coor.LatLon;
 import org.openstreetmap.josm.data.osm.DataSet;
 import org.openstreetmap.josm.data.osm.OsmPrimitive;
 import org.openstreetmap.josm.data.osm.Way;
+import org.openstreetmap.josm.gui.util.GuiHelper;
 import org.openstreetmap.josm.plugins.plbuildings.enums.CombineNearestOneDsStrategy;
 import org.openstreetmap.josm.plugins.plbuildings.enums.CombineNearestOverlappingStrategy;
 import org.openstreetmap.josm.plugins.plbuildings.enums.ImportStatus;
@@ -31,6 +33,7 @@ import org.openstreetmap.josm.plugins.plbuildings.models.NotificationConfig;
 import org.openstreetmap.josm.plugins.plbuildings.utils.BuildingsOverlapDetector;
 import org.openstreetmap.josm.plugins.plbuildings.utils.BuildingsSessionStateManager;
 import org.openstreetmap.josm.plugins.plbuildings.utils.CloneBuilding;
+import org.openstreetmap.josm.plugins.plbuildings.utils.LatLonToWayDistance;
 import org.openstreetmap.josm.plugins.plbuildings.utils.NearestBuilding;
 
 
@@ -203,7 +206,12 @@ public class BuildingsImportManager {
             default: // DONE, NO_DATA, NO_UPDATE
                 autoChangeToDefault = true;
         }
-        BuildingsPlugin.toggleDialogController.setStatus(status, autoChangeToDefault, statusReason);
+        ImportStatus currentStatus = status;
+        String currentReason = statusReason;
+        // setStatus can be called from the download thread; Swing must be updated on the EDT.
+        GuiHelper.runInEDT(() -> BuildingsPlugin.toggleDialogController.setStatus(
+            currentStatus, autoChangeToDefault, currentReason
+        ));
     }
 
     /**
@@ -271,6 +279,16 @@ public class BuildingsImportManager {
             return false;
         }
         return notificationConfig.isNotificationEnabled(Notification.NOT_ENOUGH_OVERLAPPING);
+    }
+
+    /**
+     * @return way nearest to the given point or null. Tags are not checked, because the geometry
+     *     source does not have to provide the building tag.
+     */
+    private static Way getNearestWay(DataSet dataSet, LatLon latLon) {
+        return dataSet.getWays().stream()
+            .min(Comparator.comparingDouble((Way way) -> LatLonToWayDistance.minDistance(latLon, way)))
+            .orElse(null);
     }
 
     public static void injectSourceTags(OsmPrimitive importedBuilding, String geometrySource, String tagsSource) {
@@ -368,8 +386,11 @@ public class BuildingsImportManager {
             }
             // Both available
             else {
-                Way geometryBuilding = geometryDs.getWays().iterator().next();
-                Way tagsBuilding = tagsDs.getWays().iterator().next();
+                Way geometryBuilding = getNearestWay(geometryDs, latLon);
+                Way tagsBuilding = getNearestWay(tagsDs, latLon);
+                if (geometryBuilding == null || tagsBuilding == null) {
+                    return null;
+                }
                 double overlapPercentage = BuildingsOverlapDetector.detect(geometryBuilding, tagsBuilding);
 
                 if (overlapPercentage

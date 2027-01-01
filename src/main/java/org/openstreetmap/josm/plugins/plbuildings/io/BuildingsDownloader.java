@@ -11,6 +11,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import org.openstreetmap.josm.data.coor.LatLon;
 import org.openstreetmap.josm.data.osm.DataSet;
@@ -108,14 +109,18 @@ public class BuildingsDownloader {
 
             if (format.equals("geojson")) {
                 dataSourceBuildingsData.add(
-                    source, GeoJSONReader.parseDataSet(new ByteArrayInputStream(data.getBytes()), null)
+                    source, GeoJSONReader.parseDataSet(
+                        new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8)), null
+                    )
                 );
             } else if (format.equals("osmjson")) {
                 dataSourceBuildingsData.add(
-                    source, OsmJsonReader.parseDataSet(new ByteArrayInputStream(data.getBytes()), null)
+                    source, OsmJsonReader.parseDataSet(
+                        new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8)), null
+                    )
                 );
             } else {
-                Logging.warn("Error at parsing buildings data: Unsupported data format! ({0))", format);
+                Logging.warn("Error at parsing buildings data: Unsupported data format! ({0})", format);
             }
         }
         reader.close();
