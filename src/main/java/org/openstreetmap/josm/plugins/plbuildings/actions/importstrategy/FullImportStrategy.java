@@ -5,34 +5,24 @@ import static org.openstreetmap.josm.tools.I18n.tr;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import org.openstreetmap.josm.command.AddCommand;
-import org.openstreetmap.josm.command.ChangeNodesCommand;
 import org.openstreetmap.josm.command.Command;
-import org.openstreetmap.josm.command.DeleteCommand;
-import org.openstreetmap.josm.command.MoveCommand;
 import org.openstreetmap.josm.command.SequenceCommand;
 import org.openstreetmap.josm.data.UndoRedoHandler;
-import org.openstreetmap.josm.data.coor.LatLon;
 import org.openstreetmap.josm.data.osm.AbstractPrimitive;
-import org.openstreetmap.josm.data.osm.DataSet;
 import org.openstreetmap.josm.data.osm.Node;
-import org.openstreetmap.josm.data.osm.OsmPrimitive;
 import org.openstreetmap.josm.data.osm.Relation;
 import org.openstreetmap.josm.data.osm.Way;
 import org.openstreetmap.josm.plugins.plbuildings.BuildingsImportManager;
 import org.openstreetmap.josm.plugins.plbuildings.BuildingsSettings;
 import org.openstreetmap.josm.plugins.plbuildings.commands.AddBuildingGeometryCommand;
-import org.openstreetmap.josm.plugins.plbuildings.commands.CommandResultBuilding;
+import org.openstreetmap.josm.plugins.plbuildings.commands.AttachNodesToBuildingCommand;
+import org.openstreetmap.josm.plugins.plbuildings.commands.DeleteOldPartsCommand;
+import org.openstreetmap.josm.plugins.plbuildings.commands.OldPartsDataExtractor;
 import org.openstreetmap.josm.plugins.plbuildings.commands.ReplaceBuildingGeometryCommand;
 import org.openstreetmap.josm.plugins.plbuildings.commands.UpdateBuildingTagsCommand;
-import org.openstreetmap.josm.plugins.plbuildings.data.BuildingsTags;
 import org.openstreetmap.josm.plugins.plbuildings.enums.ImportStatus;
 import org.openstreetmap.josm.plugins.plbuildings.exceptions.ImportActionCanceledException;
 import org.openstreetmap.josm.plugins.plbuildings.models.BuildingsImportStats;
@@ -211,55 +201,8 @@ public class FullImportStrategy extends ImportStrategy {
         commands.add(updateBuildingTagsCommand);
 
         // Extract the addresses and the services of the old parts as separate nodes placed at the
-        // part centres. A single service shares the node with the part's address (a shop with its
-        // address is one point); multiple services get one node each.
-        for (Way oldBuilding : oldBuildings) {
-            Map<String, String> addressTags = new LinkedHashMap<>();
-            Map<String, String> serviceTags = new LinkedHashMap<>();
-            for (Map.Entry<String, String> tag : oldBuilding.getKeys().entrySet()) {
-                if (tag.getKey().startsWith("addr:")) {
-                    addressTags.put(tag.getKey(), tag.getValue());
-                } else if (BuildingsTags.SERVICE_TAGS.contains(tag.getKey())) {
-                    serviceTags.put(tag.getKey(), tag.getValue());
-                }
-            }
-            if (addressTags.isEmpty() && serviceTags.isEmpty()) {
-                continue;
-            }
-            LatLon center = oldBuilding.getBBox().getCenter();
-            boolean singleService = serviceTags.size() == 1;
-
-            if (!addressTags.isEmpty()) {
-                Node addressNode = new Node(center);
-                addressTags.forEach(addressNode::put);
-                if (singleService) {
-                    serviceTags.forEach(addressNode::put);
-                    String name = oldBuilding.get("name");
-                    if (name != null) {
-                        addressNode.put("name", name);
-                    }
-                }
-                commands.add(new AddCommand(currentDataSet, addressNode));
-                Logging.info("Extracted address node for {0}", addressTags);
-            }
-            if (singleService && addressTags.isEmpty()) {
-                Node serviceNode = new Node(center);
-                serviceTags.forEach(serviceNode::put);
-                String name = oldBuilding.get("name");
-                if (name != null) {
-                    serviceNode.put("name", name);
-                }
-                commands.add(new AddCommand(currentDataSet, serviceNode));
-                Logging.info("Extracted service node for {0}", serviceTags);
-            } else if (!singleService) {
-                for (Map.Entry<String, String> service : serviceTags.entrySet()) {
-                    Node serviceNode = new Node(center);
-                    serviceNode.put(service.getKey(), service.getValue());
-                    commands.add(new AddCommand(currentDataSet, serviceNode));
-                    Logging.info("Extracted service node for {0}={1}", service.getKey(), service.getValue());
-                }
-            }
-        }
+        // part centres.
+        commands.addAll(OldPartsDataExtractor.createAddressAndServiceNodesCommands(currentDataSet, oldBuildings));
 
         // Keep the attached nodes (doors, cameras, fence attachments) – they are moved onto the new
         // building outline instead of being orphaned by the deletion of the old parts.
@@ -321,133 +264,5 @@ public class FullImportStrategy extends ImportStrategy {
             }
         }
         return new ArrayList<>(nodesToKeep);
-    }
-
-    /**
-     * Moves the attached nodes (e.g. doors) onto the closest points of the new building outline and
-     * inserts them into the outline, so they stay attached to the building instead of being orphaned
-     * by the deletion of the old parts. The building is resolved lazily at execution time because it
-     * is created by the preceding command of the sequence.
-     */
-    private static final class AttachNodesToBuildingCommand extends Command {
-        private final CommandResultBuilding resultBuilding;
-        private final List<Node> nodesToAttach;
-        private final List<Command> executedCommands = new ArrayList<>();
-
-        AttachNodesToBuildingCommand(DataSet dataSet, CommandResultBuilding resultBuilding, List<Node> nodesToAttach) {
-            super(dataSet);
-            this.resultBuilding = resultBuilding;
-            this.nodesToAttach = nodesToAttach;
-        }
-
-        @Override
-        public boolean executeCommand() {
-            Way building = resultBuilding.getResultBuilding();
-            Map<Node, LatLon> projections = new HashMap<>();
-            for (Node node : nodesToAttach) {
-                projections.put(node, ReplaceBuildingGeometryCommand.closestPointOnWay(node.getCoor(), building));
-            }
-            for (Node node : nodesToAttach) {
-                MoveCommand moveCommand = new MoveCommand(node, projections.get(node));
-                moveCommand.executeCommand();
-                executedCommands.add(moveCommand);
-            }
-            ChangeNodesCommand insertNodesCommand = new ChangeNodesCommand(
-                building, ReplaceBuildingGeometryCommand.insertStickyNodes(building, nodesToAttach)
-            );
-            insertNodesCommand.executeCommand();
-            executedCommands.add(insertNodesCommand);
-            return true;
-        }
-
-        @Override
-        public void fillModifiedData(
-            Collection<OsmPrimitive> modified,
-            Collection<OsmPrimitive> deleted,
-            Collection<OsmPrimitive> added
-        ) {
-            modified.addAll(nodesToAttach);
-            Way building = resultBuilding.getResultBuilding();
-            if (building != null) {
-                modified.add(building);
-            }
-        }
-
-        @Override
-        public void undoCommand() {
-            for (int i = executedCommands.size() - 1; i >= 0; i--) {
-                executedCommands.get(i).undoCommand();
-            }
-            executedCommands.clear();
-        }
-
-        @Override
-        public String getDescriptionText() {
-            return tr("Attached the doors to the building");
-        }
-    }
-
-    /**
-     * Deletes the old parts and the untagged nodes which were used only by them. The deletion set is
-     * computed at execution time (not at construction time), because the preceding commands of the
-     * sequence may reuse some of the old nodes in the new building outline (the new building is
-     * snapped to existing nodes) – such nodes must stay in the dataset, otherwise the new building
-     * would reference a deleted node and the upload would fail with a data integrity error.
-     */
-    private static final class DeleteOldPartsCommand extends Command {
-        private final List<Way> oldBuildings;
-        private DeleteCommand deleteCommand;
-
-        DeleteOldPartsCommand(DataSet dataSet, List<Way> oldBuildings) {
-            super(dataSet);
-            this.oldBuildings = oldBuildings;
-        }
-
-        @Override
-        public boolean executeCommand() {
-            Set<OsmPrimitive> primitivesToDelete = new LinkedHashSet<>(oldBuildings);
-            for (Way oldBuilding : oldBuildings) {
-                for (Node node : oldBuilding.getNodes()) {
-                    if (node.isTagged()) {
-                        continue; // tagged nodes (e.g. doors) are kept and were already attached
-                    }
-                    boolean referencedElsewhere = node.getReferrers().stream()
-                        .anyMatch(referrer -> !oldBuildings.contains(referrer));
-                    if (!referencedElsewhere) {
-                        primitivesToDelete.add(node);
-                    }
-                }
-            }
-            deleteCommand = new DeleteCommand(getAffectedDataSet(), primitivesToDelete);
-            return deleteCommand.executeCommand();
-        }
-
-        @Override
-        public void undoCommand() {
-            if (deleteCommand != null) {
-                deleteCommand.undoCommand();
-            }
-        }
-
-        @Override
-        public void fillModifiedData(
-            Collection<OsmPrimitive> modified,
-            Collection<OsmPrimitive> deleted,
-            Collection<OsmPrimitive> added
-        ) {
-            if (deleteCommand != null) {
-                deleteCommand.fillModifiedData(modified, deleted, added);
-            }
-        }
-
-        @Override
-        public Collection<? extends OsmPrimitive> getParticipatingPrimitives() {
-            return deleteCommand != null ? deleteCommand.getParticipatingPrimitives() : oldBuildings;
-        }
-
-        @Override
-        public String getDescriptionText() {
-            return tr("Delete old parts");
-        }
     }
 }

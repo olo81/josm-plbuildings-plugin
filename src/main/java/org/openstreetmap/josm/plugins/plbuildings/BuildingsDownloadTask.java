@@ -4,6 +4,7 @@ import static org.openstreetmap.josm.tools.I18n.tr;
 
 import java.util.concurrent.ExecutionException;
 import javax.swing.SwingWorker;
+import org.openstreetmap.josm.plugins.plbuildings.actions.BuildingsImportAction;
 import org.openstreetmap.josm.plugins.plbuildings.enums.ImportStatus;
 import org.openstreetmap.josm.plugins.plbuildings.io.BuildingsDownloader;
 import org.openstreetmap.josm.plugins.plbuildings.models.BuildingsImportData;
@@ -42,6 +43,10 @@ public class BuildingsDownloadTask extends SwingWorker<BuildingsImportData, Obje
                 ImportStatus.IMPORT_ERROR,
                 tr("Cannot download the building data ({0}).", BuildingsImportManager.describeError(cause))
             );
+        } finally {
+            // done() is always called – allow the next import (e.g. the user clicked again while
+            // this task was still running).
+            BuildingsImportAction.setImportRunning(false);
         }
     }
 }

@@ -2,8 +2,8 @@ package org.openstreetmap.josm.plugins.plbuildings.controllers;
 
 import static java.awt.Color.GRAY;
 import static java.awt.Color.RED;
-import static org.openstreetmap.josm.plugins.plbuildings.controllers.ToggleDialogController.COLOR_DEFAULT;
 import static org.openstreetmap.josm.plugins.plbuildings.controllers.ToggleDialogController.COLOR_ORANGE;
+import static org.openstreetmap.josm.plugins.plbuildings.controllers.ToggleDialogController.getDefaultTextColor;
 import static org.openstreetmap.josm.plugins.plbuildings.enums.ImportStatus.ACTION_REQUIRED;
 import static org.openstreetmap.josm.plugins.plbuildings.enums.ImportStatus.CANCELED;
 import static org.openstreetmap.josm.plugins.plbuildings.enums.ImportStatus.CONNECTION_ERROR;
@@ -85,8 +85,8 @@ public class ToggleDialogControllerTest {
         // Asserts
         new Verifications() {{
             view.setHasUncommonTagText(hasUncommonTag ? tr("Yes") : tr("No"));
-            view.setBuildingTypeForeground(hasUncommonTag ? COLOR_ORANGE : COLOR_DEFAULT);
-            view.setHasUncommonTagForeground(hasUncommonTag ? COLOR_ORANGE : COLOR_DEFAULT);
+            view.setBuildingTypeForeground(hasUncommonTag ? COLOR_ORANGE : getDefaultTextColor());
+            view.setHasUncommonTagForeground(hasUncommonTag ? COLOR_ORANGE : getDefaultTextColor());
         }};
     }
 
@@ -98,9 +98,9 @@ public class ToggleDialogControllerTest {
             Arguments.of(NO_UPDATE, GRAY),
             Arguments.of(CONNECTION_ERROR, RED),
             Arguments.of(IMPORT_ERROR, RED),
-            Arguments.of(IDLE, COLOR_DEFAULT),
-            Arguments.of(DOWNLOADING, COLOR_DEFAULT),
-            Arguments.of(DONE, COLOR_DEFAULT)
+            Arguments.of(IDLE, getDefaultTextColor()),
+            Arguments.of(DOWNLOADING, getDefaultTextColor()),
+            Arguments.of(DONE, getDefaultTextColor())
         );
     }
 

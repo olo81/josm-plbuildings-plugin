@@ -7,6 +7,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import javax.swing.SwingUtilities;
+import org.openstreetmap.josm.gui.util.GuiHelper;
 import org.openstreetmap.josm.plugins.plbuildings.BuildingsSettings;
 import org.openstreetmap.josm.plugins.plbuildings.io.DataSourceProfileDownloader;
 import org.openstreetmap.josm.tools.Logging;
@@ -29,18 +31,30 @@ public class DataSourceConfig {
 
         BuildingsSettings.DATA_SOURCE_SERVERS.addListener(valueChangeEvent -> {
             load();
-            propertyChangeSupport.firePropertyChange(SERVERS, null, getServers());
+            firePropertyChangeOnEdt(SERVERS, null, getServers());
         });
         BuildingsSettings.DATA_SOURCE_PROFILES.addListener(valueChangeEvent -> {
             load();
-            propertyChangeSupport.firePropertyChange(PROFILES, null, getProfiles());
+            firePropertyChangeOnEdt(PROFILES, null, getProfiles());
         });
         BuildingsSettings.CURRENT_DATA_SOURCE_PROFILE.addListener(valueChangeEvent -> {
             load();
-            propertyChangeSupport.firePropertyChange(PROFILES, null, getProfiles());
+            firePropertyChangeOnEdt(PROFILES, null, getProfiles());
         });
 
         load();
+    }
+
+    /**
+     * Listeners update Swing components, so the property change must always be fired on the EDT –
+     * the setting listeners may be called from a background refresh thread.
+     */
+    private void firePropertyChangeOnEdt(String propertyName, Object oldValue, Object newValue) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            propertyChangeSupport.firePropertyChange(propertyName, oldValue, newValue);
+        } else {
+            GuiHelper.runInEDT(() -> propertyChangeSupport.firePropertyChange(propertyName, oldValue, newValue));
+        }
     }
 
     public DataSourceServer getServerByName(String name) {
@@ -151,7 +165,7 @@ public class DataSourceConfig {
     }
 
     /**
-     * It fetches data to update DataSourceProfiles from each server.
+     * Fetches data to update DataSourceProfiles from each server.
      *
      * @param save – save all config to JOSM settings
      */
@@ -196,6 +210,23 @@ public class DataSourceConfig {
         if (save) {
             save();
         }
+    }
+
+    /**
+     * Runs refreshFromServer() on a background thread so it does not freeze JOSM (a slow or
+     * unreachable server blocks the network call). The model is updated by the worker thread and
+     * all listeners are notified on the EDT.
+     *
+     * @param save       save all config to JOSM settings
+     * @param onFinished optional callback run on the EDT when the refresh finishes
+     */
+    public void refreshFromServerAsync(boolean save, Runnable onFinished) {
+        new Thread(() -> {
+            refreshFromServer(save);
+            if (onFinished != null) {
+                GuiHelper.runInEDT(onFinished);
+            }
+        }, "plbuildings-refresh-profiles").start();
     }
 
     /**

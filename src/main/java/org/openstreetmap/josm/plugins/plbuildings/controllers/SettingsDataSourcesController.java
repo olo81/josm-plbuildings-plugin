@@ -68,8 +68,10 @@ public class SettingsDataSourcesController implements SettingsTabController {
 
         settingsDataSourcesPanelView.refreshBtnAddActionListener(actionEvent -> {
             settingsDataSourcesPanelView.refreshBtnSetEnabled(false);
-            dataSourceConfigModel.refreshFromServer(true);
-            settingsDataSourcesPanelView.refreshBtnSetEnabled(true);
+            // Refresh in the background – a slow server must not freeze the JOSM GUI.
+            dataSourceConfigModel.refreshFromServerAsync(
+                true, () -> settingsDataSourcesPanelView.refreshBtnSetEnabled(true)
+            );
         });
 
         profilesTableModel.addTableModelListener((tableModelEvent -> {

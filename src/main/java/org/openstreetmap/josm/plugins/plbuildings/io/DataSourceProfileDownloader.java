@@ -6,6 +6,7 @@ import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonReader;
 import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -33,6 +34,10 @@ public class DataSourceProfileDownloader {
             httpClient.setHeader("User-Agent", DownloaderConstants.USER_AGENT);
             httpClient.connect();
             HttpClient.Response response = httpClient.getResponse();
+            if (response.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                // Without this a server error (e.g. HTTP 500) would look like a data parsing error.
+                throw new IOException("Server returned HTTP " + response.getResponseCode());
+            }
 
             reader = provider.createReader(response.getContent());
             JsonArray objects = reader.readArray();

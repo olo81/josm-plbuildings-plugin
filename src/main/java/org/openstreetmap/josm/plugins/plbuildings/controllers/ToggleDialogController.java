@@ -9,6 +9,7 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.swing.UIManager;
 import org.openstreetmap.josm.gui.util.GuiHelper;
 import org.openstreetmap.josm.plugins.plbuildings.BuildingsSettings;
 import org.openstreetmap.josm.plugins.plbuildings.enums.ImportMode;
@@ -28,8 +29,15 @@ public class ToggleDialogController {
 
     private String lastStatusReason;
 
-    static final Color COLOR_DEFAULT = Color.BLACK;
-    /** Hex orange better than Color.ORANGE */
+    /**
+     * Default text color taken from the current look and feel instead of a hardcoded black –
+     * Color.BLACK is poorly visible on a dark theme.
+     */
+    static Color getDefaultTextColor() {
+        Color color = UIManager.getColor("Label.foreground");
+        return color != null ? color : Color.BLACK;
+    }
+
     static final Color COLOR_ORANGE = Color.decode("#ff781f");
 
     public ToggleDialogController(DataSourceConfig dataSourceConfig, BuildingsToggleDialog toggleDialog) {
@@ -59,8 +67,8 @@ public class ToggleDialogController {
         toggleDialogView.setBuildingLevelsText(buildingLevels.isEmpty() ? "--" : buildingLevels);
         toggleDialogView.setHasUncommonTagText(hasUncommonTag ? tr("Yes") : tr("No"));
 
-        toggleDialogView.setBuildingTypeForeground(hasUncommonTag ? COLOR_ORANGE : COLOR_DEFAULT);
-        toggleDialogView.setHasUncommonTagForeground(hasUncommonTag ? COLOR_ORANGE : COLOR_DEFAULT);
+        toggleDialogView.setBuildingTypeForeground(hasUncommonTag ? COLOR_ORANGE : getDefaultTextColor());
+        toggleDialogView.setHasUncommonTagForeground(hasUncommonTag ? COLOR_ORANGE : getDefaultTextColor());
     }
 
     public void setStatus(ImportStatus status, boolean autoChangeToDefault) {
@@ -152,7 +160,7 @@ public class ToggleDialogController {
                 statusColor = Color.RED;
                 break;
             default: // IDLE, DOWNLOADING, DONE
-                statusColor = COLOR_DEFAULT;
+                statusColor = getDefaultTextColor();
         }
         return statusColor;
     }

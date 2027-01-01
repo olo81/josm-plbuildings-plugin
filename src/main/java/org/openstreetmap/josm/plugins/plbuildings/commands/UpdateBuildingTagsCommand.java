@@ -9,7 +9,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import org.openstreetmap.josm.command.ChangePropertyCommand;
 import org.openstreetmap.josm.command.Command;
 import org.openstreetmap.josm.command.SequenceCommand;
 import org.openstreetmap.josm.data.osm.DataSet;
@@ -57,7 +56,9 @@ public class UpdateBuildingTagsCommand extends Command implements CommandResultB
         Collection<OsmPrimitive> deleted,
         Collection<OsmPrimitive> added
     ) {
-        modified.add(selectedBuilding);
+        if (updateTagsCommand != null) {
+            modified.add(selectedBuilding);
+        }
     }
 
     @Override
@@ -153,12 +154,12 @@ public class UpdateBuildingTagsCommand extends Command implements CommandResultB
                 return false;
             }
 
-            // Ensure at least one command as result for UpdateBuildingsTagsCommand execute.
-            // Edge-case for the FullImportStartegy: if geometry is updated and tags have no update
-            // SequenceCommand doesn't allow to modify "sequenceComplete" which is needed to run undo() on manually
-            // commited SequenceCommand, so put fake data change to execute SequenceCommand fully instead of manually.
+            // No tag changes: when the geometry was already updated by the preceding command this is
+            // a no-op success (no fake data change is needed to make the sequence complete).
             if (commands.isEmpty() && ignoreNoUpdate) {
-                commands.add(new ChangePropertyCommand(newBuilding, "building",  newBuilding.get("building")));
+                Logging.debug("No tags difference – skipping tags update (geometry already updated).");
+                this.updateTagsCommand = null;
+                return true;
             }
 
             if (commands.isEmpty()) {

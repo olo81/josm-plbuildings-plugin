@@ -10,6 +10,7 @@ import jakarta.json.JsonValue;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -87,6 +88,10 @@ public class BuildingsDownloader {
         httpClient.setHeader("User-Agent", DownloaderConstants.USER_AGENT);
         httpClient.connect();
         HttpClient.Response response = httpClient.getResponse();
+        if (response.getResponseCode() != HttpURLConnection.HTTP_OK) {
+            // Without this a server error (e.g. HTTP 500) would look like a data parsing error.
+            throw new IOException("Server returned HTTP " + response.getResponseCode());
+        }
 
         return response.getContent();
     }

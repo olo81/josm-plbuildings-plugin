@@ -1,40 +1,32 @@
 package org.openstreetmap.josm.plugins.plbuildings.utils;
 
-import static org.openstreetmap.josm.tools.Geometry.nodeInsidePolygon;
-
+import java.awt.geom.Area;
+import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.DoubleStream;
-import org.openstreetmap.josm.data.coor.LatLon;
-import org.openstreetmap.josm.data.osm.BBox;
 import org.openstreetmap.josm.data.osm.Node;
 import org.openstreetmap.josm.data.osm.OsmPrimitive;
 import org.openstreetmap.josm.data.osm.Way;
-import org.openstreetmap.josm.plugins.plbuildings.BuildingsSettings;
 import org.openstreetmap.josm.tools.Logging;
 
 public class BuildingsOverlapDetector {
 
     /**
-     * Detect buildings overlapping using "dotting" algorithm
-     * It works like this:
-     * - Getting BBOX from 2 given buildings
-     * - Iterating thought points in BBOX (like a grid) with constant distance frequency:
-     * For each point check if is in both buildings and then increase 1 from 3 counters (1st/2nd/both)
-     * It uses OVERLAP_DETECT_FREQ_DEGREE_STEP setting to set frequency between points.
-     * Smaller will give better accuracy, but it will be slower.
-     * There is no difference with order of b1 and 2
+     * Detects buildings overlapping by computing the intersection of the two polygons geometrically.
+     * The polygons are clipped in a simple lon/lat coordinate space (the buildings are small enough
+     * that the projection distortion cancels out in the area ratios). Unlike the former grid sampling
+     * this works without a map projection and never produces NaN.
      *
-     * @param building1 closed building not multipolygon
-     * @param building2 closed building not multipolygon
+     * @param building1 closed building, not multipolygon
+     * @param building2 closed building, not multipolygon
      * @return percentage of buildings overlapping:
-     *     <ul><li>if no overlapping then 0.00, if crossing <b>smaller</b> intersection will be return</li>
-     *     <li>if 1st is completely inside in 2nd or 2nd in 1st then it will return percentage of ratio that
-     *     inner building takes for outside building </li>
-     *     <li>if something went wrong it will return -1.</li></ul>
+     *     <ul><li>0.00 if there is no intersection</li>
+     *     <li>if crossing – the smaller intersection ratio of the two buildings</li>
+     *     <li>if one building is completely inside the other – the percentage of the outer building
+     *     covered by the inner one</li>
+     *     <li>100.0 if both buildings are identical</li></ul>
      */
     public static double detect(OsmPrimitive building1, OsmPrimitive building2) {
-        final double freqDegreeStep = BuildingsSettings.OVERLAP_DETECT_FREQ_DEGREE_STEP.get();
         if (building1.isMultipolygon() || building2.isMultipolygon()) {
             throw new IllegalArgumentException("Buildings cannot be a multipolygon!");
         }
@@ -43,73 +35,111 @@ public class BuildingsOverlapDetector {
         if (!b1.isClosed() || !b2.isClosed()) {
             throw new IllegalArgumentException("Incorrect building – it must be closed line!");
         }
-
-        BBox bbox = new BBox(b1);
-        BBox bbox2 = new BBox(b2);
-
-        if (!bbox.intersects(bbox2) && !bbox.bounds(bbox2) && !bbox2.bounds(bbox)) {
+        if (!b1.getBBox().intersects(b2.getBBox())) {
             return 0.0;
         }
 
-        bbox.add(new BBox(b2));
-        double minLat = bbox.getMinLat();
-        double maxLat = bbox.getMaxLat();
-        double minLon = bbox.getMinLon();
-        double maxLon = bbox.getMaxLon();
+        double area1 = polygonArea(b1.getNodes());
+        double area2 = polygonArea(b2.getNodes());
+        if (area1 <= 0 || area2 <= 0) {
+            Logging.error("Cannot compute the building area – invalid polygon geometry.");
+            return -1.0;
+        }
 
-        int latPointCount = (int) ((maxLat - minLat) / freqDegreeStep);
-        int lonPointCount = (int) ((maxLon - minLon) / freqDegreeStep);
+        Area intersection = new Area(toPath(b1.getNodes()));
+        intersection.intersect(new Area(toPath(b2.getNodes())));
+        double both = areaOf(intersection);
 
-        AtomicInteger bothCounter = new AtomicInteger();
-        AtomicInteger b1Counter = new AtomicInteger(); // only nodes in the first building without in both
-        AtomicInteger b2Counter = new AtomicInteger(); // similar as up, but second building
-
-        List<Node> b1Nodes = b1.getNodes();
-        List<Node> b2Nodes = b2.getNodes();
-        DoubleStream.iterate(minLat, lat -> lat + freqDegreeStep)
-            .limit(latPointCount + 1)
-            .forEach(
-                lat -> DoubleStream.iterate(minLon, lon -> lon + freqDegreeStep).limit(lonPointCount + 1)
-                    .forEach(lon -> {
-                        Node node = new Node(new LatLon(lat, lon));
-                        boolean isB1 = nodeInsidePolygon(node, b1Nodes);
-                        boolean isB2 = nodeInsidePolygon(node, b2Nodes);
-                        if (isB1 && isB2) {
-                            bothCounter.getAndIncrement();
-                        } else if (isB1) {
-                            b1Counter.getAndIncrement();
-                        } else if (isB2) {
-                            b2Counter.getAndIncrement();
-                        }
-                    }));
+        double b1Only = area1 - both;
+        double b2Only = area2 - both;
+        double epsilon = Math.max(area1, area2) * 1e-9;
 
         // 5 types of intersection
-
-        // Crossing
-        if (b1Counter.get() != 0 && b2Counter.get() != 0) {
-            double b1Overlapping = bothCounter.get() * 100. / (b1Counter.get() + bothCounter.get());
-            double b2Overlapping = bothCounter.get() * 100. / (b2Counter.get() + bothCounter.get());
-            return Math.min(b1Overlapping, b2Overlapping);
+        if (both <= epsilon) {
+            return 0.0;
         }
-        // Crossing with same coordinates (actually duplicated object)
-        else if (b1Counter.get() == 0 && b2Counter.get() == 0 & bothCounter.get() != 0) {
+        // Same shape (actually a duplicated object)
+        else if (b1Only <= epsilon && b2Only <= epsilon) {
             return 100.0;
         }
-        // First building is completely inside second
-        else if (b1Counter.get() == 0) {
-            return 100.0 - (b2Counter.get() * 100.0 / (b2Counter.get() + bothCounter.get()));
+        // First building is completely inside the second
+        else if (b1Only <= epsilon) {
+            return both * 100.0 / (b2Only + both);
         }
-        // Second building is completely inside first
-        else if (b2Counter.get() == 0) {
-            return 100.0 - (b1Counter.get() * 100.0 / (b1Counter.get() + bothCounter.get()));
+        // Second building is completely inside the first
+        else if (b2Only <= epsilon) {
+            return both * 100.0 / (b1Only + both);
         }
+        // Crossing
+        else {
+            double b1Overlapping = both * 100.0 / (b1Only + both);
+            double b2Overlapping = both * 100.0 / (b2Only + both);
+            return Math.min(b1Overlapping, b2Overlapping);
+        }
+    }
 
-        Logging.error(String.format(
-            "Something went wrong with detecting intersection of building: b1: %d, b2: %d, both: %d ",
-            b1Counter.get(),
-            b2Counter.get(),
-            bothCounter.get()
-        ));
-        return -1.0;
+    /**
+     * @return polygon area computed with the shoelace formula in lon/lat space (the last node of a
+     *     closed way duplicates the first one and is skipped)
+     */
+    private static double polygonArea(List<Node> nodes) {
+        if (nodes.size() < 4) {
+            return 0;
+        }
+        double areaSum = 0;
+        for (int i = 0; i < nodes.size() - 1; i++) {
+            Node current = nodes.get(i);
+            Node next = nodes.get(i + 1);
+            areaSum += current.lon() * next.lat() - next.lon() * current.lat();
+        }
+        return Math.abs(areaSum) / 2.0;
+    }
+
+    private static Path2D toPath(List<Node> nodes) {
+        Path2D.Double path = new Path2D.Double();
+        boolean first = true;
+        for (Node node : nodes) {
+            if (first) {
+                path.moveTo(node.lon(), node.lat());
+                first = false;
+            } else {
+                path.lineTo(node.lon(), node.lat());
+            }
+        }
+        path.closePath();
+        return path;
+    }
+
+    private static double areaOf(Area area) {
+        PathIterator iterator = area.getPathIterator(null);
+        double[] coordinates = new double[6];
+        double areaSum = 0;
+        double startX = 0;
+        double startY = 0;
+        double previousX = 0;
+        double previousY = 0;
+        while (!iterator.isDone()) {
+            switch (iterator.currentSegment(coordinates)) {
+                case PathIterator.SEG_MOVETO:
+                    startX = previousX = coordinates[0];
+                    startY = previousY = coordinates[1];
+                    break;
+                case PathIterator.SEG_LINETO:
+                    areaSum += previousX * coordinates[1] - coordinates[0] * previousY;
+                    previousX = coordinates[0];
+                    previousY = coordinates[1];
+                    break;
+                case PathIterator.SEG_CLOSE:
+                    areaSum += previousX * startY - startX * previousY;
+                    previousX = startX;
+                    previousY = startY;
+                    break;
+                default:
+                    // The intersection of straight polygons contains no curves – ignore them.
+                    break;
+            }
+            iterator.next();
+        }
+        return Math.abs(areaSum) / 2.0;
     }
 }

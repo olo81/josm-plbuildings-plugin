@@ -62,7 +62,11 @@ public class BuildingsImportManager {
             this.selectedBuildings.add(selectedBuilding);
         }
         this.selectedBuilding = selectedBuilding;
-        this.dataSourceConfig = new DataSourceConfig();
+        // Use the plugin-wide instance when available so a settings listener set is not
+        // registered (and leaked) for every import. Tests may construct the manager directly.
+        this.dataSourceConfig = BuildingsPlugin.dataSourceConfig != null
+            ? BuildingsPlugin.dataSourceConfig
+            : new DataSourceConfig();
         this.currentProfile = dataSourceConfig.getCurrentProfile();
         this.notificationConfig = new NotificationConfig();
 

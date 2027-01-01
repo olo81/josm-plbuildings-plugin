@@ -29,13 +29,20 @@ public class BuildingsPlugin extends Plugin {
     public static PluginInformation info;
     protected static ToggleDialogController toggleDialogController;
 
+    /**
+     * Single shared configuration instance. Creating a new DataSourceConfig for every import would
+     * register new settings listeners each time and never remove them (a memory leak).
+     */
+    public static DataSourceConfig dataSourceConfig;
+
     public BuildingsPlugin(PluginInformation info) {
         super(info);
         BuildingsPlugin.info = info;
 
-        DataSourceConfig dataSourceConfig = new DataSourceConfig();
+        dataSourceConfig = new DataSourceConfig();
         if (BuildingsSettings.DATA_SOURCE_PROFILES_AUTO_REFRESH.get()) {
-            dataSourceConfig.refreshFromServer(true);
+            // Do not block plugin loading (and JOSM startup) on a network call.
+            dataSourceConfig.refreshFromServerAsync(true, null);
         }
 
         List<SettingsTabController> settingsTabControllers = List.of(
@@ -62,7 +69,7 @@ public class BuildingsPlugin extends Plugin {
         super.mapFrameInitialized(oldFrame, newFrame);
         if (newFrame != null) {
             BuildingsToggleDialog toggleDialog = new BuildingsToggleDialog();
-            toggleDialogController = new ToggleDialogController(new DataSourceConfig(), toggleDialog);
+            toggleDialogController = new ToggleDialogController(dataSourceConfig, toggleDialog);
             newFrame.addToggleDialog(toggleDialog);
         } else {
             toggleDialogController = null;

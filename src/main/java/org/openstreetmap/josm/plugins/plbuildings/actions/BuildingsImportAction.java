@@ -10,6 +10,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import javax.swing.SwingUtilities;
 import org.openstreetmap.josm.actions.JosmAction;
@@ -46,6 +47,20 @@ public class BuildingsImportAction extends JosmAction {
     );
     static final String TITLE = "PlBuildings: " + tr("Download building");
     static final BuildingsImportStats importStats = BuildingsImportStats.getInstance();
+
+    /**
+     * Guards against a second import started while the first one is still downloading/importing.
+     * The flag is reset when the download task finishes.
+     */
+    private static final AtomicBoolean importRunning = new AtomicBoolean(false);
+
+    public static boolean isImportRunning() {
+        return importRunning.get();
+    }
+
+    public static void setImportRunning(boolean running) {
+        importRunning.set(running);
+    }
 
     public BuildingsImportAction() {
         super(
@@ -144,6 +159,26 @@ public class BuildingsImportAction extends JosmAction {
     public static void performBuildingImport(BuildingsImportManager manager) {
         importStats.addTotalImportActionCounter(1);
 
+        // The download takes a while – the layer may have been switched/removed and the selected
+        // building changed or deleted in the meantime. Never modify such stale state.
+        DataSet editLayer = manager.getEditLayer();
+        if (MainApplication.getMap() != null
+            && MainApplication.getLayerManager().getEditDataSet() != editLayer) {
+            Logging.info("Building import skipped: the edit layer changed during the download.");
+            manager.setStatus(ImportStatus.IMPORT_ERROR, tr("The data layer was changed during the download."));
+            return;
+        }
+        for (Way selectedWay : manager.getSelectedBuildings()) {
+            if (selectedWay.getDataSet() == null || selectedWay.isDeleted()) {
+                Logging.info("Building import skipped: the selected building changed during the download.");
+                manager.setStatus(
+                    ImportStatus.IMPORT_ERROR,
+                    tr("The selected building was changed or deleted during the download.")
+                );
+                return;
+            }
+        }
+
         BuildingsImportData buildingsImportData = manager.getImportedData();
         if (buildingsImportData == null) {  // Some error at importing data
             return;
@@ -219,6 +254,11 @@ public class BuildingsImportAction extends JosmAction {
             Logging.info("PlBuildings import skipped: a tag conflict dialog is already open.");
             return;
         }
+        if (!importRunning.compareAndSet(false, true)) {
+            // The user clicked again while the previous import is still downloading/importing.
+            Logging.info("PlBuildings import skipped: another import is already running.");
+            return;
+        }
         DataSet currentDataSet = getLayerManager().getEditDataSet();
         if (currentDataSet == null) {
             Logging.info("PlBuildings import skipped: no editable data layer.");
@@ -243,6 +283,7 @@ public class BuildingsImportAction extends JosmAction {
         } catch (ImportActionCanceledException exception) {
             Logging.info("{0} {1}", exception.getStatus(), exception.getMessage());
             buildingsImportManager.setStatus(exception.getStatus(), exception.getMessage());
+            setImportRunning(false);
             return;
         }
 

@@ -25,14 +25,15 @@ public class NearestBuilding {
 
     /**
      * @param currentDataSet dataset with buildings
-     * @param bbox – search bbox for buildings – if at least one node is within bbox it counts
+     * @param bbox – search bbox for buildings – a building counts when its bbox intersects the given bbox
      * @return close buildings to the given bbox (not sorted)
      */
     public static List<OsmPrimitive> getCloseBuildings(DataSet currentDataSet, BBox bbox) {
         return currentDataSet.getWays()
             .stream()
             .filter(way -> way.hasTag("building"))
-            .filter(way -> way.getNodes().stream().anyMatch(node -> bbox.contains(node.getCoor())))
+            // Checking only the nodes would miss a large building which fully contains the imported one.
+            .filter(way -> way.getBBox().intersects(bbox))
             .collect(Collectors.toList());
     }
 }
