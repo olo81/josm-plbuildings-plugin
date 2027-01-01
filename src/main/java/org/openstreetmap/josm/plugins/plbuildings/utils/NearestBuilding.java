@@ -32,6 +32,8 @@ public class NearestBuilding {
         return currentDataSet.getWays()
             .stream()
             .filter(way -> way.hasTag("building"))
+            // An open way cannot be a building area – only closed outlines are compared.
+            .filter(Way::isClosed)
             // Checking only the nodes would miss a large building which fully contains the imported one.
             .filter(way -> way.getBBox().intersects(bbox))
             .collect(Collectors.toList());

@@ -7,7 +7,9 @@ import java.io.File;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openstreetmap.josm.data.coor.LatLon;
 import org.openstreetmap.josm.data.osm.DataSet;
+import org.openstreetmap.josm.data.osm.Node;
 import org.openstreetmap.josm.data.osm.Way;
 import org.openstreetmap.josm.data.projection.ProjectionRegistry;
 import org.openstreetmap.josm.data.projection.Projections;
@@ -123,5 +125,24 @@ public class BuildingsOverlappingTest {
         Assertions.assertNotNull(b2);
 
         Assertions.assertEquals(100.0, detect(b1, b2), 1);
+    }
+
+    @Test
+    public void testUnclosedBuildingIsSkipped() {
+        // An unfinished building outline with a building tag is not an area – it must not fail the
+        // import, it is simply skipped by the overlap detection.
+        Way openWay = new Way();
+        openWay.addNode(new Node(new LatLon(0, 0)));
+        openWay.addNode(new Node(new LatLon(1, 1)));
+        openWay.addNode(new Node(new LatLon(0, 2)));
+
+        Way closedWay = new Way();
+        closedWay.addNode(new Node(new LatLon(5, 5)));
+        closedWay.addNode(new Node(new LatLon(6, 5)));
+        closedWay.addNode(new Node(new LatLon(6, 6)));
+        closedWay.addNode(new Node(new LatLon(5, 5)));
+
+        Assertions.assertEquals(0.0, detect(openWay, closedWay), 0.001);
+        Assertions.assertEquals(0.0, detect(closedWay, openWay), 0.001);
     }
 }

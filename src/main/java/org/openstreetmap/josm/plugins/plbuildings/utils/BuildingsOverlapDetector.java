@@ -33,7 +33,10 @@ public class BuildingsOverlapDetector {
         Way b1 = (Way) building1;
         Way b2 = (Way) building2;
         if (!b1.isClosed() || !b2.isClosed()) {
-            throw new IllegalArgumentException("Incorrect building – it must be closed line!");
+            // An open way (e.g. an unfinished building outline with a building tag) has no area –
+            // it cannot overlap anything, so skip it instead of failing the whole import.
+            Logging.warn("Cannot detect overlapping – a building way is not closed. Skipping it.");
+            return 0.0;
         }
         if (!b1.getBBox().intersects(b2.getBBox())) {
             return 0.0;
